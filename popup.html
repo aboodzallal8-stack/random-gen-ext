@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <style>
+    * { box-sizing: border-box; font-family: 'Segoe UI', Tahoma, sans-serif; }
+    body { width: 340px; margin: 0; padding: 16px; background: #0d1117; color: #e6edf3; }
+    .header { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #30363d; padding-bottom: 10px; margin-bottom: 12px; }
+    .header h3 { margin: 0; font-size: 15px; color: #58a6ff; }
+    .badge { background: #1f6feb33; color: #58a6ff; padding: 2px 8px; border-radius: 12px; font-size: 11px; }
+    .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px; }
+    .stat-box { background: #161b22; border: 1px solid #30363d; border-radius: 8px; padding: 8px; text-align: center; }
+    .stat-box span { display: block; font-size: 11px; color: #8b949e; }
+    .stat-box strong { font-size: 15px; color: #3fb950; }
+    .input-group { margin-bottom: 12px; }
+    .input-group label { display: block; font-size: 12px; color: #8b949e; margin-bottom: 4px; }
+    input[type="text"] { width: 100%; padding: 8px; background: #161b22; border: 1px solid #30363d; border-radius: 6px; color: #fff; font-family: monospace; direction: ltr; }
+    .output-box { background: #010409; border: 1px solid #30363d; border-radius: 8px; padding: 10px; font-family: monospace; font-size: 13px; color: #79c0ff; word-break: break-all; min-height: 52px; margin-bottom: 12px; direction: ltr; }
+    .buttons { display: flex; gap: 8px; }
+    button { flex: 1; padding: 9px; border: none; border-radius: 6px; font-weight: bold; cursor: pointer; transition: 0.2s; }
+    #toggleBtn { background: #238636; color: #fff; }
+    #toggleBtn.running { background: #da3633; }
+    #copyBtn { background: #21262d; color: #c9d1d9; border: 1px solid #30363d; }
+    #copyBtn:hover { background: #30363d; }
+    .status-msg { margin-top: 10px; font-size: 12px; text-align: center; color: #3fb950; min-height: 16px; }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <h3>⚡ مولّد النصوص العشوائي</h3>
+    <span class="badge">v2.0</span>
+  </div>
+
+  <div class="stats">
+    <div class="stat-box">
+      <span>إجمالي المحاولات</span>
+      <strong id="triesCount">0</strong>
+    </div>
+    <div class="stat-box">
+      <span>الطول الحالي (5-100)</span>
+      <strong id="lengthCount">5</strong>
+    </div>
+  </div>
+
+  <div class="input-group">
+    <label>هدف محلي للاختبار (اختياري - يتوقف عند التطابق):</label>
+    <input type="text" id="targetInput" placeholder="مثال: Ab12!">
+  </div>
+
+  <div class="output-box" id="outputBox">اضغط "تشغيل" للبدء...</div>
+
+  <div class="buttons">
+    <button id="toggleBtn">تشغيل</button>
+    <button id="copyBtn">نسخ العينة</button>
+  </div>
+
+  <div class="status-msg" id="statusMsg"></div>
+
+  <script src="popup.js"></script>
+</body>
+</html>
