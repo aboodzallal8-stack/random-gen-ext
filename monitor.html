@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <title>📊 مراقبة المولّد</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { font-family: 'Segoe UI', Tahoma, sans-serif; background: #0d1117; color: #e6edf3; padding: 20px; margin: 0; }
+    h1 { color: #58a6ff; font-size: 20px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; margin-bottom: 16px; }
+    .card { background: #161b22; border: 1px solid #30363d; border-radius: 8px; padding: 12px; text-align: center; }
+    .card span { display: block; font-size: 11px; color: #8b949e; margin-bottom: 4px; }
+    .card strong { font-size: 18px; color: #3fb950; }
+    .card.running strong { color: #f0883e; }
+    .card.matched strong { color: #58a6ff; }
+    .output { background: #010409; border: 1px solid #30363d; border-radius: 8px; padding: 12px; font-family: monospace; font-size: 14px; color: #79c0ff; word-break: break-all; min-height: 60px; direction: ltr; margin-bottom: 16px; }
+    .controls { display: flex; gap: 8px; flex-wrap: wrap; }
+    button, input { padding: 9px 14px; border-radius: 6px; border: 1px solid #30363d; font-family: inherit; }
+    button { background: #238636; color: #fff; font-weight: bold; cursor: pointer; }
+    button.stop { background: #da3633; }
+    button.reset { background: #21262d; color: #c9d1d9; }
+    input { background: #161b22; color: #fff; font-family: monospace; direction: ltr; flex: 1; min-width: 180px; }
+    .log { background: #010409; border: 1px solid #30363d; border-radius: 8px; padding: 10px; font-family: monospace; font-size: 12px; max-height: 200px; overflow-y: auto; direction: ltr; }
+    .log div { padding: 2px 0; border-bottom: 1px solid #161b22; }
+    .status { margin-top: 12px; font-size: 13px; text-align: center; }
+    .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #3fb950; margin-left: 6px; animation: pulse 1s infinite; }
+    @keyframes pulse { 50% { opacity: 0.3; } }
+  </style>
+</head>
+<body>
+  <h1>📊 مراقبة مولّد النصوص <span id="liveDot" class="dot" style="display:none"></span></h1>
+
+  <div class="grid">
+    <div class="card" id="cardRunning">
+      <span>الحالة</span>
+      <strong id="runningVal">متوقف</strong>
+    </div>
+    <div class="card">
+      <span>إجمالي المحاولات</span>
+      <strong id="triesVal">0</strong>
+    </div>
+    <div class="card">
+      <span>الطول الحالي</span>
+      <strong id="lengthVal">5</strong>
+    </div>
+    <div class="card">
+      <span>الهدف</span>
+      <strong id="targetVal">-</strong>
+    </div>
+    <div class="card" id="cardMatched">
+      <span>تطابق؟</span>
+      <strong id="matchedVal">لا</strong>
+    </div>
+    <div class="card">
+      <span>السرعة (محاولة/ث)</span>
+      <strong id="speedVal">0</strong>
+    </div>
+  </div>
+
+  <div class="output" id="outputVal">...</div>
+
+  <div class="controls">
+    <input id="targetInput" placeholder="الهدف (اختياري)">
+    <button onclick="sendCommand({type:'START', target: document.getElementById('targetInput').value})">▶ تشغيل</button>
+    <button class="stop" onclick="sendCommand({type:'STOP'})">⏹ إيقاف</button>
+    <button class="reset" onclick="sendCommand({type:'RESET'})">🔄 تصفير</button>
+  </div>
+
+  <div class="status" id="statusMsg">جاري الاتصال بالسيرفر...</div>
+
+  <h3 style="color:#58a6ff;font-size:14px;margin-top:20px;">📜 آخر التحديثات</h3>
+  <div class="log" id="logBox"></div>
+
+  <script>
+    const API = "http://localhost:8765";
+    let lastTries = 0;
+    let lastTime = Date.now();
+    let speed = 0;
+    const logBox = document.getElementById("logBox");
+
+    function log(msg) {
+      const div = document.createElement("div");
+      div.textContent = `[${new Date().toLocaleTimeString()}] ${msg}`;
+      logBox.prepend(div);
+      while (logBox.children.length > 50) logBox.removeChild(logBox.lastChild);
+    }
+
+    async function sendCommand(cmd) {
+      try {
+        await fetch(`${API}/command`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(cmd)
+        });
+        log(`📤 أرسل أمر: ${cmd.type}`);
+      } catch (e) {
+        log(`❌ خطأ: ${e.message}`);
+      }
+    }
+
+    async function poll() {
+      try {
+        const res = await fetch(`${API}/state`);
+        const s = await res.json();
+        render(s);
+        document.getElementById("statusMsg").textContent = "✅ متصل بالسيرفر";
+        document.getElementById("liveDot").style.display = "inline-block";
+      } catch (e) {
+        document.getElementById("statusMsg").textContent = "❌ السيرفر غير متصل — شغّل server.js";
+        document.getElementById("liveDot").style.display = "none";
+      }
+      setTimeout(poll, 500);
+    }
+
+    function render(s) {
+      document.getElementById("runningVal").textContent = s.running ? "🟢 شغال" : "🔴 متوقف";
+      document.getElementById("triesVal").textContent = (s.totalTries || 0).toLocaleString();
+      document.getElementById("lengthVal").textContent = s.currentLength || 5;
+      document.getElementById("targetVal").textContent = s.target || "-";
+      document.getElementById("matchedVal").textContent = s.matched ? "✅ نعم" : "لا";
+      document.getElementById("outputVal").textContent = s.lastGenerated || "...";
+
+      document.getElementById("cardRunning").className = "card" + (s.running ? " running" : "");
+      document.getElementById("cardMatched").className = "card" + (s.matched ? " matched" : "");
+
+      // حساب السرعة
+      const now = Date.now();
+      const dt = (now - lastTime) / 1000;
+      if (dt > 0.5) {
+        const tries = s.totalTries || 0;
+        speed = Math.round((tries - lastTries) / dt);
+        lastTries = tries;
+        lastTime = now;
+        document.getElementById("speedVal").textContent = speed.toLocaleString();
+      }
+    }
+
+    poll();
+  </script>
+</body>
+</html>
