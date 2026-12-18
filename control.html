@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<title>🖥️ نافذة التحكم</title>
+<style>
+* { box-sizing:border-box; }
+body { font-family:'Segoe UI',Tahoma,sans-serif; background:#0d1117; color:#e6edf3; padding:20px; margin:0; }
+h1 { color:#58a6ff; font-size:20px; margin-bottom:16px; }
+.tabs { display:flex; gap:8px; margin-bottom:16px; }
+.tab { padding:10px 18px; background:#161b22; border:1px solid #30363d; border-radius:8px; cursor:pointer; font-weight:bold; color:#8b949e; }
+.tab.active { background:#1f6feb; color:#fff; border-color:#1f6feb; }
+.panel { display:none; }
+.panel.active { display:block; }
+.grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:10px; margin-bottom:16px; }
+.card { background:#161b22; border:1px solid #30363d; border-radius:8px; padding:12px; text-align:center; }
+.card span { display:block; font-size:11px; color:#8b949e; margin-bottom:4px; }
+.card strong { font-size:18px; color:#3fb950; }
+.output { background:#010409; border:1px solid #30363d; border-radius:8px; padding:12px; font-family:monospace; font-size:14px; color:#79c0ff; word-break:break-all; min-height:60px; direction:ltr; margin-bottom:16px; }
+.controls { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:12px; }
+button, input, select { padding:9px 14px; border-radius:6px; border:1px solid #30363d; font-family:inherit; font-size:13px; }
+button { background:#238636; color:#fff; font-weight:bold; cursor:pointer; }
+button.stop { background:#da3633; }
+button.reset { background:#21262d; color:#c9d1d9; }
+button.probe { background:#1f6feb; }
+input, select { background:#161b22; color:#fff; font-family:monospace; }
+input { direction:ltr; flex:1; min-width:180px; }
+.status { margin-top:12px; font-size:13px; text-align:center; color:#3fb950; }
+.ext-list { background:#010409; border:1px solid #30363d; border-radius:8px; padding:10px; max-height:400px; overflow-y:auto; }
+.ext-item { padding:8px; border-bottom:1px solid #161b22; display:flex; justify-content:space-between; align-items:center; }
+.ext-item:last-child { border-bottom:none; }
+.ext-item .name { font-weight:bold; color:#58a6ff; }
+.ext-item .meta { font-size:11px; color:#8b949e; }
+.ext-item .status-ok { color:#3fb950; font-size:12px; }
+.ext-item .status-fail { color:#f85149; font-size:12px; }
+</style>
+</head>
+<body>
+
+<h1>🖥️ نافذة التحكم الكاملة</h1>
+
+<div class="tabs">
+  <div class="tab active" data-tab="generate">🎲 توليد نصوص</div>
+  <div class="tab" data-tab="probe">🔌 فحص البلوقنات</div>
+</div>
+
+<!-- تبويب التوليد -->
+<div class="panel active" id="panel-generate">
+  <div class="grid">
+    <div class="card"><span>الحالة</span><strong id="genRunning">متوقف</strong></div>
+    <div class="card"><span>المحاولات</span><strong id="genTries">0</strong></div>
+    <div class="card"><span>الطول</span><strong id="genLength">5</strong></div>
+    <div class="card"><span>تطابق؟</span><strong id="genMatched">لا</strong></div>
+  </div>
+  <div class="output" id="genOutput">...</div>
+  <div class="controls">
+    <input id="genTarget" placeholder="الهدف (اختياري)">
+    <button onclick="startGenerate()">▶ تشغيل</button>
+    <button class="stop" onclick="stopAll()">⏹ إيقاف</button>
+    <button class="reset" onclick="resetAll()">🔄 تصفير</button>
+  </div>
+</div>
+
+<!-- تبويب الفحص -->
+<div class="panel" id="panel-probe">
+  <div class="grid">
+    <div class="card"><span>الحالة</span><strong id="probeRunning">متوقف</strong></div>
+    <div class="card"><span>عدد الإضافات</span><strong id="probeCount">0</strong></div>
+    <div class="card"><span>اللي ردّت</span><strong id="probeResponded">0</strong></div>
+    <div class="card"><span>اللي ما ردّت</span><strong id="probeFailed">0</strong></div>
+  </div>
+  <div class="controls">
+    <button class="probe" onclick="startProbe()">🔍 ابدأ فحص البلوقنات</button>
+    <button class="stop" onclick="stopAll()">⏹ إيقاف</button>
+    <button class="reset" onclick="resetAll()">🔄 تصفير</button>
+    <button class="reset" onclick="listExtensions()">📋 عرض كل الإضافات</button>
+  </div>
+  <div class="ext-list" id="extList"></div>
+  <div class="status" id="probeStatus"></div>
+</div>
+
+<script>
+function switchTab(name) {
+  document.querySelectorAll(".tab").forEach(t => t.classList.toggle("active", t.dataset.tab === name));
+  document.querySelectorAll(".panel").forEach(p => p.classList.toggle("active", p.id === "panel-" + name));
+}
+document.querySelectorAll(".tab").forEach(t => t.addEventListener("click", () => switchTab(t.dataset.tab)));
+
+function startGenerate() {
+  chrome.runtime.sendMessage({ type: "START", mode: "generate", target: document.getElementById("genTarget").value });
+}
+function startProbe() {
+  chrome.runtime.sendMessage({ type: "START", mode: "probe" });
+}
+function stopAll() { chrome.runtime.sendMessage({ type: "STOP" }); }
+function resetAll() { chrome.runtime.sendMessage({ type: "RESET" }); }
+
+function listExtensions() {
+  chrome.runtime.sendMessage({ type: "LIST_EXTENSIONS" }, res => {
+    const box = document.getElementById("extList");
+    box.innerHTML = "";
+    if (!res || !res.extensions) return;
+    res.extensions.forEach(e => {
+      const div = document.createElement("div");
+      div.className = "ext-item";
+      div.innerHTML = `<div><div class="name">${e.name}</div><div class="meta">${e.id} · v${e.version} · ${e.enabled ? "مفعّل" : "معطّل"}</div></div>`;
+      box.appendChild(div);
+    });
+    document.getElementById("probeStatus").textContent = `عدد الإضافات: ${res.extensions.length}`;
+  });
+}
+
+function renderState(s) {
+  document.getElementById("genRunning").textContent = s.running && s.mode === "generate" ? "🟢 شغال" : "🔴 متوقف";
+  document.getElementById("genTries").textContent = (s.totalTries || 0).toLocaleString();
+  document.getElementById("genLength").textContent = s.currentLength || 5;
+  document.getElementById("genMatched").textContent = s.matched ? "✅ نعم" : "لا";
+  document.getElementById("genOutput").textContent = s.lastGenerated || "...";
+
+  document.getElementById("probeRunning").textContent = s.running && s.mode === "probe" ? "🟢 شغال" : "🔴 متوقف";
+  document.getElementById("probeCount").textContent = (s.probeResults || []).length;
+  document.getElementById("probeResponded").textContent = (s.probeResults || []).filter(r => r.responded).length;
+  document.getElementById("probeFailed").textContent = (s.probeResults || []).filter(r => !r.responded).length;
+
+  if (s.mode === "probe" && s.probeResults && s.probeResults.length) {
+    const box = document.getElementById("extList");
+    box.innerHTML = "";
+    s.probeResults.forEach(r => {
+      const div = document.createElement("div");
+      div.className = "ext-item";
+      div.innerHTML = `
+        <div><div class="name">${r.name}</div><div class="meta">${r.id} · v${r.version}</div></div>
+        <div class="${r.responded ? "status-ok" : "status-fail"}">${r.responded ? "✅ ردّت" : "❌ ما ردّت"}</div>`;
+      box.appendChild(div);
+    });
+  }
+}
+
+chrome.runtime.onMessage.addListener(m => {
+  if (m.type === "STATE_UPDATE") renderState(m.state);
+});
+
+chrome.runtime.sendMessage({ type: "GET_STATE" }, r => {
+  if (r && r.state) renderState(r.state);
+});
+</script>
+</body>
+</html>
